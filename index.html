@@ -2,12 +2,12 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>五线谱跟弹 · 考曲复习</title>
 <style>
   @font-face{
-    font-family:'Bravura';
-    src:url('bravura-subset.otf') format('opentype');
+    font-family:'StudyScore';
+    src:url('bravura-subset.otf?v=20261212v20') format('opentype');
     font-display:swap;
   }
   :root{
@@ -94,7 +94,10 @@
   }
   #pitchState[data-state="ok"]{background:rgba(67,102,76,.16); color:var(--ok)}
   #pitchState[data-state="low"],#pitchState[data-state="high"]{background:rgba(180,71,47,.15); color:var(--stamp)}
-  #pitchOct[aria-pressed="true"]{background:var(--ink); border-color:var(--ink); color:#fff}
+  #pitchMode{background:var(--paper);color:var(--ink);border:1px solid var(--edge);border-radius:8px;padding:4px;font:inherit;min-width:0}
+  #pitchRefBtn[hidden]{display:none}
+  #prIntervals{font-size:13px;margin:4px 0;color:var(--ink)}
+  #prIntervals:empty{display:none}
   #pitchDev{
     font:11px/1.2 inherit; max-width:150px; height:26px; background:var(--page); color:var(--ink);
     border:1px solid var(--edge); border-radius:999px; padding:0 8px; cursor:pointer;
@@ -110,7 +113,7 @@
     position:relative; flex:1 1 auto; height:10px; border-radius:999px; background:#ede4d1; overflow:visible;
   }
   .pitch-ok-zone{
-    position:absolute; left:16.7%; width:66.6%; top:0; bottom:0; border-radius:999px;
+    position:absolute; left:10%; width:80%; top:0; bottom:0; border-radius:999px;
     background:rgba(67,102,76,.18);
   }
   .pitch-center{
@@ -476,14 +479,14 @@
   .bar-thick{stroke:#3a3a3a; stroke-width:3.4}
   .head{fill:#111}
   .head.hollow{fill:var(--paper); stroke:#111; stroke-width:1.9}
-  .head.whole{font:52px Bravura; text-anchor:middle}
+  .head.whole{font:52px StudyScore; text-anchor:middle}
   .whole-mask{fill:var(--paper); pointer-events:none}
   .stem{stroke:#111; stroke-width:1.5; stroke-linecap:round}
   .beam{stroke:#111; stroke-width:5; stroke-linecap:butt}
-  .flag{font:52px Bravura; fill:#111}
+  .flag{font:52px StudyScore; fill:#111}
   .dot{fill:#111}
-  .clef{font-family:'Bravura',serif; font-size:52px; fill:#222}
-  .acc,.rest,.meter{font:52px Bravura; fill:var(--ink)}
+  .clef{font-family:'StudyScore',serif; font-size:52px; fill:#222}
+  .acc,.rest,.meter{font:52px StudyScore; fill:var(--ink)}
   .rest{fill:#555; text-anchor:middle}
   .lyr{font:500 15px -apple-system,"PingFang SC","Microsoft YaHei",sans-serif; fill:#524a3f; text-anchor:middle; user-select:none}
   .od{fill:#222}
@@ -725,6 +728,36 @@
   body.ui-mobile[data-orient="landscape"] .m-tab{height:36px; flex-direction:row; gap:4px}
   body.ui-mobile[data-orient="landscape"] .m-tab b{font-size:12px}
   body.ui-mobile[data-orient="landscape"] .m-tab span{font-size:10.5px}
+  #notice{padding:6px 12px;background:#fff2d7;color:#842e1b;font-size:13px}
+  #prCoverage{font-size:14px;font-weight:600;line-height:1.6;margin:6px 0}
+  .practice-note{font-size:12px;line-height:1.5;color:#665740;margin:0 0 12px}
+  #mMixRow[hidden]{display:none!important}
+  :focus-visible{outline:3px solid #235f95;outline-offset:2px}
+  #progRail:focus-visible{outline-offset:5px}
+  #score [data-i].note-hit{fill:transparent;stroke:none;pointer-events:all}
+  .bar-head:focus-visible .bar-flag-hit{stroke:var(--stamp);stroke-width:2}
+  #score[data-mask="exam"] :is(.lyr,.od){visibility:hidden}
+  body.ui-mobile #stage.sheet{min-height:110px}
+  body.ui-mobile{overflow-y:auto}
+  body.ui-mobile #pitchBar{max-height:26vh;overflow-y:auto}
+  body.ui-mobile[data-orient="landscape"] #keys .kbc{display:none}
+  body.ui-mobile[data-orient="landscape"] #keys{padding-block:2px}
+  body.ui-mobile[data-orient="landscape"] #keys .kb{height:clamp(46px,17dvh,76px)}
+  body.ui-mobile[data-orient="landscape"] #pitchBar{max-height:44px;padding:3px 6px}
+  body.ui-mobile[data-orient="landscape"] #pitchBar .pitch-top{flex-wrap:nowrap;min-height:30px}
+  body.ui-mobile[data-orient="landscape"] #pitchBar .eacts{max-width:65%;overflow-x:auto}
+  body.ui-mobile[data-orient="landscape"] #pitchBar .eacts>*{flex:none}
+  body.ui-mobile[data-orient="landscape"] #pitchBar .eacts{width:auto;display:flex;flex-wrap:nowrap}
+  body.ui-mobile[data-orient="landscape"] #pitchBar .pitch-gauge-wrap{display:none}
+  body.ui-mobile[data-orient="landscape"] #pitchDev{max-width:120px}
+  body.ui-mobile[data-orient="landscape"] #waitBar,
+  body.ui-mobile[data-orient="landscape"] #examBar{padding:3px 6px;flex-wrap:nowrap}
+  body.ui-mobile[data-orient="landscape"] #waitBar .eacts,
+  body.ui-mobile[data-orient="landscape"] #examBar .eacts{width:auto;display:flex;flex-wrap:nowrap}
+  body.ui-mobile[data-orient="landscape"] #waitFb{display:none}
+  body.ui-mobile[data-orient="landscape"] #waitInfo,
+  body.ui-mobile[data-orient="landscape"] #examInfo{min-width:0;overflow:auto;white-space:nowrap}
+  @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
 </style>
 </head>
 <body>
@@ -759,10 +792,11 @@
   </div>
 </header>
 
+<div id="notice" role="status" hidden></div>
 <div id="examBar" hidden>
   <span id="examInfo"></span>
   <div class="eacts">
-    <button id="examPlay" type="button">开始视唱</button>
+    <button id="examPlay" type="button">独立视唱</button>
     <button id="examPeek" type="button">核对唱名</button>
     <button id="examNext" type="button">换一题</button>
     <button id="examExit" type="button">退出抽考</button>
@@ -777,7 +811,7 @@
 </div>
 
 <div id="waitBar" hidden>
-  <span id="waitInfo">跟弹等待</span>
+  <span aria-live="polite" id="waitInfo">跟弹等待</span>
   <span id="waitFb"></span>
   <div class="eacts">
     <button id="waitHintBtn" type="button" aria-pressed="true">琴键提示：开</button>
@@ -796,8 +830,12 @@
     <button id="pitchClose" type="button">关闭</button>
     <div class="eacts">
       <select id="pitchDev" aria-label="选择麦克风设备" hidden></select>
-      <button id="pitchRefBtn" type="button" title="播放当前目标基准音（自由校音时播主音 do）">听基准音</button>
-      <button id="pitchOct" type="button" aria-pressed="true" title="忽略八度差异，适配男女声音域">忽略八度：开</button>
+      <select id="pitchMode" aria-label="音高判断方式，切换后重新计分">
+        <option value="relative" selected>自由起调</option>
+        <option value="octave">原调·忽略八度</option>
+        <option value="strict">原调·严格八度</option>
+      </select>
+      <button id="pitchRefBtn" type="button" hidden title="播放当前目标音，未定位时播放主音">听基准音</button>
       <button id="pitchReportBtn" type="button">音准报告</button>
     </div>
   </div>
@@ -813,7 +851,7 @@
   <div class="pitch-foot">
     <span id="pitchErr" hidden></span>
     <button id="pitchRetry" type="button" hidden>重试</button>
-    <span id="pitchReport"></span>
+    <span id="pitchReport" role="status"></span>
     <button id="pitchFlagWeak" type="button" hidden>一键标为易错</button>
   </div>
 </div>
@@ -821,7 +859,7 @@
 <div id="progbar" aria-label="小节进度">
   <span id="progMeta">第 1 / 1 小节</span>
   <div id="progTrack" title="点击或拖动进度条跳转小节">
-    <div id="progRail">
+    <div id="progRail" role="slider" tabindex="0" aria-label="播放位置" aria-valuemin="0">
       <div id="progLoop" hidden></div>
       <div id="progFill"></div>
       <div id="progTicks"></div>
@@ -873,7 +911,7 @@
       <button id="loop" type="button" title="框选 A-B 小节区间循环练习">循环</button>
       <button id="faster" type="button" aria-pressed="false" hidden title="循环区间每完整练完一遍自动 +5 BPM">渐进 +5</button>
       <button id="waitBtn" type="button" aria-pressed="false" title="走到每个音符自动暂停，弹对键或唱准音才推进">跟弹</button>
-      <button id="micBtn" type="button" aria-pressed="false" title="本地麦克风实时音准指针与可视化报告">测音准</button>
+      <button id="micBtn" type="button" aria-pressed="false" title="默认自由起调，用唱名唱出相对旋律。仅本机测音高，不识别发音">测音准</button>
       <button id="metro" type="button" aria-pressed="false">节拍器</button>
     </div>
     <span class="more-wrap" id="moreWrap">
@@ -889,11 +927,16 @@
           <div class="m-item"><b>节拍器</b><span class="m-slot" id="mMetroSlot"></span></div>
         </div>
         <div class="m-item">
+          <label for="volume"><b>总音量</b></label>
+          <input id="volume" type="range" min="0" max="100" step="1" value="90">
+          <output id="volumeText" for="volume">90%</output>
+        </div>
+        <div class="m-item">
           <b>谱面缩放</b>
           <span class="m-zoom"><input id="zoom" type="range" min="0.3" max="1.6" step="0.02" value="1"><button id="zoomReset" type="button">100%</button></span>
         </div>
         <div class="m-item">
-          <b>起唱预备拍（含定音 do）</b>
+          <b>起唱预备拍（自由起调时不定音）</b>
           <button id="countIn" type="button">预备拍</button>
         </div>
         <div class="m-item">
@@ -905,7 +948,7 @@
           <span><kbd>R</kbd> 回到开头</span>
           <span><kbd>←</kbd>/<kbd>→</kbd> 前后一拍</span>
           <span><kbd>Alt+←/→</kbd> 切换考曲</span>
-          <span><kbd>A–;</kbd> / <kbd>W–P</kbd> 弹小钢琴</span>
+          <span><kbd>Z X C / A–;</kbd> / <kbd>W–P</kbd> 弹小钢琴</span>
           <span><kbd>Esc</kbd> 关闭浮层</span>
         </div>
       </div>
@@ -952,7 +995,7 @@
 </div>
 
 <div id="quizMask"></div>
-<div id="quizDialog" role="dialog" aria-label="考前 1 分钟速刷小测">
+<div id="quizDialog" role="dialog" aria-modal="true" aria-label="考前 1 分钟速刷小测">
   <div class="hd"><b>考前 1 分钟速刷</b><button class="x" id="quizClose" type="button" aria-label="关闭">×</button></div>
   <div class="qbar">
     <span class="qseg" id="quizModes">
@@ -977,7 +1020,7 @@
         <button id="quizReplay" type="button">重听本题</button>
       </div>
     </div>
-    <div id="quizFb"></div>
+    <div aria-live="polite" id="quizFb"></div>
     <div id="quizChoices"></div>
   </div>
   <div id="quizSummary" hidden>
@@ -988,24 +1031,26 @@
 </div>
 
 <div id="prMask"></div>
-<div id="prDialog" role="dialog" aria-label="音准可视化报告">
+<div id="prDialog" role="dialog" aria-modal="true" aria-label="音准可视化报告">
   <div class="hd"><b id="prTitle">音准可视化报告</b><button class="x" id="prClose" type="button" aria-label="关闭">×</button></div>
   <div id="prEmpty" hidden>
-    尚无本次跟唱记录。<br>
-    打开「音准自检」后点击 ▶ 跟唱一段（建议戴耳机），唱完自动生成音准曲线与小节热力图。
+    尚无有效记录。开麦后按播放或跟弹，用谱上的唱名连续唱一段。
   </div>
   <div id="prContent" hidden>
+    <p id="prCoverage"></p>
+    <p id="prIntervals"></p>
+    <p class="practice-note">请用谱上的唱名唱旋律。只测音高，不识别唱名发音，也不评节奏。未测音无法判断，外放声音可能被拾取。</p>
     <div class="pr-kpis">
       <div class="pr-kpi pr-kpi-ring">
         <svg id="prRing" viewBox="0 0 88 88" xmlns="http://www.w3.org/2000/svg"></svg>
         <div>
-          <div class="pr-kpi-lbl">音准命中率</div>
+          <div class="pr-kpi-lbl">已测命中率</div>
           <div class="pr-kpi-sub" id="prHitSub">0 / 0 音命中</div>
         </div>
       </div>
       <div class="pr-kpi">
-        <div class="pr-kpi-lbl">平均偏差</div>
-        <div class="pr-kpi-val" id="prBiasVal">±0¢</div>
+        <div class="pr-kpi-lbl">平均绝对偏差</div>
+        <div class="pr-kpi-val" id="prBiasVal">0¢</div>
         <div class="pr-kpi-sub" id="prBiasSub">整体稳定</div>
       </div>
       <div class="pr-kpi">
@@ -1014,13 +1059,14 @@
         <div class="pr-kpi-sub" id="prWeakSub">—</div>
       </div>
     </div>
-    <div class="pr-sec-hd">逐音音分曲线<span>绿带为 ±50¢ 舒适区（±60¢ 内计命中）· 点击音点定位</span></div>
+    <div class="pr-sec-hd">逐音音分曲线<span>绿带为练习范围（±60¢）· 点击音点定位</span></div>
     <div class="pr-chart-box"><svg id="prCurve" viewBox="0 0 500 148" xmlns="http://www.w3.org/2000/svg"></svg></div>
     <div class="pr-sec-hd">小节音准热力图<span>显示最偏音误差 · 点击任意小节直接跳转</span></div>
     <div id="prHeatmap"></div>
-    <div class="pr-sec-hd">针对性练唱建议<span>按本次数据自动诊断</span></div>
+    <div class="pr-sec-hd">针对性练唱建议<span>按本次有效记录建议</span></div>
     <div id="prAdvice"></div>
     <div class="pr-acts">
+      <button id="prAgain" type="button">开麦再唱一遍</button>
       <button id="prFlagBtn" type="button" hidden>一键标为易错</button>
       <button id="prLoopWorst" type="button" hidden>循环重练最弱小节</button>
     </div>
@@ -1028,14 +1074,34 @@
 </div>
 
 <script>
+  window.SMF_VERSION = '20261212v20';
+  // Keep keyboard focus and shortcuts inside the active exercise.
+  window.practiceDialog = (dlg, open) => {
+    if (open) {
+      dlg.returnTo = document.activeElement;
+      dlg.querySelector('.x').focus();
+    } else {
+      const btn = dlg.returnTo;
+      (btn?.offsetWidth ? btn : document.querySelector('body.ui-mobile #mMoreBtn, body:not(.ui-mobile) #play'))?.focus();
+    }
+  };
+  document.addEventListener('keydown', e => {
+    const dlg = document.querySelector('[aria-modal="true"].open');
+    if (!dlg || e.key !== 'Tab') return;
+    const items = [...dlg.querySelectorAll('button:not(:disabled),[tabindex="0"]')].filter(el=>el.getClientRects().length);
+    const pos = items.indexOf(document.activeElement);
+    e.preventDefault();
+    items[(pos + (e.shiftKey ? -1 : 1) + items.length) % items.length]?.focus();
+  }, true);
   if (/^https?:$/.test(location.protocol) && 'serviceWorker' in navigator) {
-    navigator.serviceWorker.register('sw.js?v=20261212v19').catch(() => {});
+    navigator.serviceWorker.register('sw.js?v=20261212v20').catch(() => {});
   }
 </script>
-<script src="audio.js?v=20261212v19"></script>
-<script src="player.js?v=20261212v19"></script>
-<script src="keyboard.js?v=20261212v19"></script>
-<script src="pitch.js?v=20261212v19"></script>
-<script src="quiz.js?v=20261212v19"></script>
+<script src="audio.js?v=20261212v20"></script>
+<script src="player.js?v=20261212v20"></script>
+<script src="keyboard.js?v=20261212v20"></script>
+<script src="intonation.js?v=20261212v20"></script>
+<script src="pitch.js?v=20261212v20"></script>
+<script src="quiz.js?v=20261212v20"></script>
 </body>
 </html>

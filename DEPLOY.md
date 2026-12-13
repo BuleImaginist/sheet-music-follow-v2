@@ -7,10 +7,10 @@
 ```bash
 cd sheet-music-follow-v2
 python3 serve.py 8000
-# 浏览器打开 http://<服务器地址>:8000/
+# 仅本机访问 http://127.0.0.1:8000/
 ```
 
-`serve.py` 只依赖 Python 标准库，支持 Range 请求（Safari 拖动音频需要）。
+`serve.py` 只监听本机回环地址，支持 Range 请求。手机或其他电脑访问时请用配置了 HTTPS 的静态站点。下方示例只展示文件和缓存配置，公网使用时还要配置 TLS 或放在 HTTPS 反向代理之后。
 
 部署时随站点发布 `samples/piano.json` 和 `samples/jennifer.json`，设置 `Content-Type: application/json`，避开 IDM 默认监听的二进制和音频下载类型。更新采样时，可用 `scripts/pack-samples.py` 将 MIDI 音高命名的原始文件重新打包，命令见 [README.md](README.md#采样)。
 
@@ -43,8 +43,9 @@ server {
 
 ## 体积
 
-- 钢琴 JSON 包约 1.1 MB，女声 JSON 包约 7.4 MB（未启用 HTTP 压缩）
-- 首次需要对应音色时加载钢琴包（11 音）或女声包（36 音）
+- 未压缩的钢琴 JSON 包为 1,066,252 字节（11 音），女声包为 1,024,984 字节（36 音）。
+- 页面预取部分音色并优先解码本曲需要的采样。设备报告节流或内存不超过 4 GB 时，减少后台解码。离线服务会分别尝试缓存两包，任一包失败仍可安装核心资源。首次使用需联网，只有已缓存的资源能离线使用。
+- 更新前同步检查 `index.html` 和 `sw.js` 的资源版本，采样另需同步 `player.js` 的版本号。关闭所有旧页面后重新打开，核对新版本并断网复测。
 
 ## 许可（务必保留）
 
@@ -54,4 +55,4 @@ server {
 
 ## 数据来源
 
-曲目为公开出版物中的简谱旋律（儿歌、民歌、经典曲目），只按单声部旋律转录，用于跟弹练习。若权利人认为不妥，在 `data/pieces.json` 与 `data/notes.json` 中按 `no` 删除对应曲目即可。
+公开发布前逐曲核对来源和授权。移除曲目时同时更新 `data/pieces.json`、`data/keys.json` 和 `data/notes.json`。音符表用数字 id 的字符串作键，例如曲号 03 对应键 `"3"`。同步调整默认曲目、缓存版本和测试样例。
