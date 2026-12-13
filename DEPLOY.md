@@ -1,8 +1,12 @@
 # 部署说明
 
-这是一个纯静态站点，把这个目录整体放到服务器上，用任意静态服务器指到 `index.html` 即可。
+## 含排行榜的部署
 
-## 本地或服务器上起服务
+优先阅读 [服务器交接与部署](deploy/HANDOFF.md)。应用已内置同域接口和 SQLite 数据层。单机可用 `sh deploy/install.sh https://你的实际域名/` 启动完整应用，再将现有 HTTPS 站点的应用路径代理至该服务。脚本不会自动改动正在使用的反向代理、证书、DNS 或备案信息。
+
+仅发布静态资源时，曲谱、唱名、麦克风和本地分数可用，无法共享排行榜。公开目录只放页面与运行资源、LICENSE、THIRD-PARTY-NOTICES.md，避免暴露代码仓库、服务端源码和任何数据库文件。
+
+## 仅本机静态预览
 
 ```bash
 cd sheet-music-follow-v2
@@ -14,7 +18,7 @@ python3 serve.py 8000
 
 部署时随站点发布 `samples/piano.json` 和 `samples/jennifer.json`，设置 `Content-Type: application/json`，避开 IDM 默认监听的二进制和音频下载类型。更新采样时，可用 `scripts/pack-samples.py` 将 MIDI 音高命名的原始文件重新打包，命令见 [README.md](README.md#采样)。
 
-## Nginx
+## 仅静态部署的 Nginx 示例
 
 ```nginx
 server {

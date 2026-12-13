@@ -88,7 +88,7 @@ test('脚本、字体、曲谱和离线缓存的发布版本一致',()=>{
   const version=sw.match(/const VERSION = '([^']+)'/)[1];
   const pack=sw.match(/const SAMPLE_VERSION = '([^']+)'/)[1];
   assert.ok(html.includes("window.SMF_VERSION = '"+version+"'"));
-  for (const name of ['player.js','audio.js','keyboard.js','intonation.js','pitch.js','quiz.js','bravura-subset.otf']) {
+  for (const name of ['player.js','audio.js','keyboard.js','intonation.js','ranking.js','pitch.js','quiz.js','bravura-subset.otf']) {
     assert.ok(html.includes(name+'?v='+version),name);
     assert.ok(sw.includes("'"+name+"'"),name);
   }

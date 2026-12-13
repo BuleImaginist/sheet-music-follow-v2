@@ -408,7 +408,7 @@
     var savedFold = localStorage.getItem('smf2.fold');
     if (savedFold === '0' || savedFold === '1') userFoldPref = savedFold === '1';
   } catch {}
-  var folded = userFoldPref !== null ? userFoldPref : (window.innerWidth < 768);
+  var folded = userFoldPref !== null ? userFoldPref : document.body.classList.contains('ui-mobile');
   var tempOpened = false;
   fold(folded);
   function toggleFold() {
@@ -421,7 +421,7 @@
   window.SMF_KB = {
     toggle: toggleFold,
     syncMobile(isMobile) {
-      if (isMobile && userFoldPref === null) fold(true);
+      if (!tempOpened && userFoldPref === null) fold(isMobile);
       else syncPianoBtn();
     },
     setTempOpen(open) {

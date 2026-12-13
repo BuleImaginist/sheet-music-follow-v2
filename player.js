@@ -75,9 +75,16 @@
     el.hidden = !text;
   }
   async function readData(name) {
-    const response = await fetch('data/' + name + '.json?v=' + window.SMF_VERSION);
-    if (!response.ok) throw new Error(name + ' HTTP ' + response.status);
-    return response.json();
+    const ctrl=new AbortController();
+    const timeout=setTimeout(()=>ctrl.abort(),20000);
+    try {
+      const response=await fetch('data/'+name+'.json?v='+window.SMF_VERSION,{signal:ctrl.signal});
+      if (!response.ok) throw new Error(name+' HTTP '+response.status);
+      return await response.json();
+    } catch(error) {
+      if(ctrl.signal.aborted) throw new Error('曲谱加载超时，请重试');
+      throw error;
+    } finally {clearTimeout(timeout);}
   }
   async function boot() {
     const [p, n, k] = await Promise.all([readData('pieces'), readData('notes'), readData('keys')]);
@@ -954,10 +961,10 @@
   }
 
   /* 固定唱名 / C 调直接按绝对音高取样（0 半音移调）；首调非 C 调按相对音级取对应唱名样本 */
-  function pickVocalSample(list, midi) {
+  function pickVocalSample(list, midi, shift=0) {
     // Never substitute a different syllable just because its pitch is closer.
     const degPc = (((midi - (S.doPc || 0)) % 12) + 12) % 12;
-    return nearest(list.filter(p => p % 12 === degPc), midi);
+    return nearest(list.filter(p => p % 12 === degPc), midi+shift);
   }
 
   let MG = null;
@@ -980,7 +987,14 @@
 
   function fire(n, when, bpm = S.bpm) {
     const ctx = S.ctx;
-    if (S.exam || window.PitchMeter?.freeKey()) return;
+    if (S.exam) return;
+    const mic = window.PitchMeter;
+    const singing = mic?.isActive();
+    const shift = singing ? mic.guideShift() : 0;
+    // Wait until the singer has established a key. Never transpose the
+    // sample lookup itself: it encodes the syllable printed on the score.
+    if (shift == null) return;
+    const voice = singing ? 'jennifer' : S.voice;
     const durSec = Math.max(.035, Math.min(n.d, loopEnd()-n.s) * 60 / bpm);
     STATS.fired++;
     const dms = (when - ctx.currentTime) * 1000;
@@ -996,12 +1010,12 @@
     const incoming = Boolean(previous && !breathBefore && n.s > S.startBeat &&
       n.s - previous.s - previous.d < .02 && previous.p !== n.p);
     let nextPre = 0;
-    if (joined && S.voice !== 'piano' && KITS.jennifer?.list.length) {
-      const kit = KITS.jennifer, pitch = pickVocalSample(kit.list, next.p);
-      if (pitch != null) nextPre = PracticeAudio.preRoll(kit.bufs.get(pitch), 2 ** ((next.p-pitch)/12), durSec*.25);
+    if (joined && voice !== 'piano' && KITS.jennifer?.list.length) {
+      const kit = KITS.jennifer, pitch = pickVocalSample(kit.list, next.p,shift);
+      if (pitch != null) nextPre = PracticeAudio.preRoll(kit.bufs.get(pitch), 2 ** ((next.p+shift-pitch)/12), durSec*.25);
     }
     const tail = breathEnd ? -.045 : joined ? (repeated ? -nextPre-.024 : .048) : 0;
-    emit(n.p, t0, durSec, S.voice, advance, tail, S.scheduled, { incoming, nextPre, breathEnd });
+    emit(n.p, t0, durSec, voice, advance, tail, S.scheduled, { incoming, nextPre, breathEnd, singing, shift });
   }
 
   let buses;
@@ -1019,9 +1033,9 @@
     let played = false;
     function layer(kit, vocal, level) {
       if (!kit?.list.length || !(level > 0)) return;
-      const pitch = vocal ? pickVocalSample(kit.list, midi) : nearest(kit.list, midi);
+      const pitch = vocal ? pickVocalSample(kit.list, midi, blend?.shift) : nearest(kit.list, midi);
       if (pitch == null) return;
-      const rate = 2 ** ((midi - pitch) / 12);
+      const rate = 2 ** ((midi + (blend?.shift || 0) - pitch) / 12);
       const event = PracticeAudio.sound(S.ctx, vocal ? buses.vocal : buses.piano,
         kit.bufs.get(pitch), rate, level, at, duration, vocal, advance, vocal || blend?.breathEnd ? tail : .12, blend);
       events.push(event);
@@ -1029,7 +1043,7 @@
     }
     const levels = mixLevels(voice);
     if (voice !== 'piano') layer(KITS.jennifer, true, levels.vocal);
-    if (voice !== 'jennifer' || !played) layer(KITS.piano, false, played ? levels.piano : .9);
+    if (!blend?.singing && (voice !== 'jennifer' || !played)) layer(KITS.piano, false, played ? levels.piano : .9);
     return played;
   }
 
@@ -1079,15 +1093,17 @@
     S.playing = true;
     S.followRow?.cursor?.setAttribute('visibility','hidden'); S.followRow = null;
     const freeKey = !!window.PitchMeter?.freeKey();
-    const silent = S.exam || freeKey;
-    const voice = S.voice, need = silent ? [] : voicesFor(voice), pitches = currentPitches();
+    const singing = !!window.PitchMeter?.isActive();
+    const silent = S.exam || (singing && !window.PitchMeter.guideEnabled());
+    const voice = singing ? 'jennifer' : S.voice;
+    const need = silent ? [] : voicesFor(voice), pitches = currentPitches();
     if (!freeKey && withCount && S.countIn && !need.includes('piano')) need.push('piano');
     setPlayButton(true, ctx.state !== 'running' || need.some(v => !hasPitches(v, pitches)));
     const resumed = resumeAudio(ctx);
     await Promise.all(need.map(v => loadKit(v, pitches)));
     if (seq !== S.playSeq || !S.playing) return;
     const noVocal = !silent && voice !== 'piano' && (voice !== 'both' || S.mix>0) && [...pitches].some(needsFallback);
-    if (noVocal && voice === 'jennifer') await loadKit('piano', pitches);
+    if (noVocal && !singing && voice === 'jennifer') await loadKit('piano', pitches);
     if (seq !== S.playSeq || !S.playing) return;
     await resumed;
     if (seq !== S.playSeq || !S.playing) return;
@@ -1097,12 +1113,12 @@
       notice('音频暂停，请再次点播放恢复');
       return;
     }
-    if (!silent && noPiano && (voice === 'piano' || noVocal || (voice==='both' && !S.mix))) {
+    if (!singing && !silent && noPiano && (voice === 'piano' || noVocal || (voice==='both' && !S.mix))) {
       pause();
       notice('音源未就绪，请检查网络并重新播放');
       return;
     }
-    notice(silent ? '' : noVocal ? '部分人声不可用，已用钢琴替代' :
+    notice(silent ? '' : singing && noVocal ? '部分唱名采样不可用，对应音将静音' : noVocal ? '部分人声不可用，已用钢琴替代' :
       noPiano && voice==='both' ? '钢琴不可用，当前仅播放人声' : '');
     S.loading = false;
     if (S.loopB != null && (S.startBeat < S.loopA*S.bpb || S.startBeat >= loopEnd())) S.startBeat = S.loopA*S.bpb;
@@ -1157,6 +1173,7 @@
   }
 
   function pause() {
+    window.PitchMeter?.interruptRank();
     const b = S.counting || S.loading ? S.startBeat : Math.max(0, Math.min(beatNow(), S.totalBeats));
     S.loading = S.counting = false; $('#countBadge').textContent = '';
     S.playSeq++;
@@ -1171,6 +1188,7 @@
 
   function seekBeat(b, fromWait = false) {
     if (!Number.isFinite(b)) return;
+    if (!fromWait) window.PitchMeter?.interruptRank();
     if (S.loading || S.counting) pause();
     if (S.loopB != null && (b < S.loopA*S.bpb || b >= loopEnd())) b = S.loopA*S.bpb;
     S.fullPass = b === S.loopA*S.bpb;
@@ -1884,6 +1902,7 @@
       if (m0) m0.classList.add('open');
     }
     function setBpm(v) {
+      window.PitchMeter?.interruptRank();
       const nv = Math.max(30, Math.min(240, Math.round(+v || S.bpm)));
       if (S.counting || S.loading) pause();
       const ab = S.playing ? audioBeatNow() : S.startBeat;
@@ -1933,7 +1952,7 @@
     }
 
     document.querySelectorAll('#seg button').forEach(b => b.addEventListener('click', async () => {
-      const was = S.playing, beat = was && !S.loading && !S.counting ? beatNow() : S.startBeat;
+      const was = S.playing && !window.PitchMeter?.isActive(), beat = was && !S.loading && !S.counting ? beatNow() : S.startBeat;
       S.voice = b.dataset.m;
       remember('voice', S.voice);
       syncHud();
@@ -1978,23 +1997,8 @@
     const moreBtn = $('#moreBtn'), moreMenu = $('#moreMenu'), moreMask = $('#moreMask'), moreClose = $('#moreClose');
     const mSheetMask = $('#mSheetMask'), mPieceSheet = $('#mPieceSheet'), mSpeedSheet = $('#mSpeedSheet');
     const mPieceBtn = $('#mPieceBtn'), mSpeedBtn = $('#mSpeedBtn'), mMoreBtn = $('#mMoreBtn');
-    const coarseMQ = window.matchMedia('(pointer: coarse)');
     let activeMobileSheet = null;
     let lastMobileState = null;
-
-    function detectViewport() {
-      const vv = window.visualViewport;
-      const vw = Math.round(vv ? vv.width : window.innerWidth);
-      const vh = Math.round(vv ? vv.height : window.innerHeight);
-      document.documentElement.style.setProperty('--vvh', vh + 'px');
-      const isMobile = vw <= 767 || (coarseMQ.matches && vh <= 520 && vw <= 960);
-      const phoneTier = (vw <= 360 || vh <= 640) ? 'xs' : (vw >= 400 ? 'lg' : 'sm');
-      const orient = (vw > vh && vh <= 520) ? 'landscape' : 'portrait';
-      document.body.classList.toggle('ui-mobile', isMobile);
-      document.body.dataset.phone = phoneTier;
-      document.body.dataset.orient = orient;
-      return { vw, vh, isMobile };
-    }
 
     function openMobileSheet(kind) {
       activeMobileSheet = kind || null;
@@ -2080,8 +2084,12 @@
       if (window.SMF_KB?.syncMobile) window.SMF_KB.syncMobile(isMobile);
     }
 
-    const initVp = detectViewport();
-    syncResponsiveSlots(initVp.isMobile);
+    const layoutChoice=$('#layoutChoice');
+    layoutChoice.value=document.body.dataset.layout;
+    layoutChoice.addEventListener('change',()=>{
+      openMore(false);
+      window.SMFLayout.choose(layoutChoice.value);
+    });
 
     // 移动端顶栏与底部 5 槽底座交互绑定
     if (mPieceBtn) mPieceBtn.addEventListener('click', () => openMobileSheet(activeMobileSheet === 'piece' ? null : 'piece'));
@@ -2183,23 +2191,15 @@
     stage.addEventListener('selectstart', e => e.preventDefault());
     stage.addEventListener('contextmenu', e => e.preventDefault());
 
-    let resizeTimer = 0;
-    const onViewportResize = () => {
-      clearTimeout(resizeTimer);
-      resizeTimer = setTimeout(() => {
-        const vp = detectViewport();
-        const modeChanged = vp.isMobile !== lastMobileState;
-        syncResponsiveSlots(vp.isMobile);
-        const curW = Math.max(280, ($('#wrap')?.clientWidth || vp.vw) - 12);
-        syncHud();
-        if (modeChanged || Math.abs(curW - (S.lastBuildW || 0)) >= 2) build();
-        else applyScale();
-        render();
-      }, 60);
-    };
-    window.addEventListener('resize', onViewportResize);
-    window.addEventListener('orientationchange', () => setTimeout(onViewportResize, 160));
-    if (window.visualViewport) window.visualViewport.addEventListener('resize', onViewportResize);
+    window.SMFLayout.subscribe(vp=>{
+      const modeChanged = lastMobileState!==null && vp.isMobile !== lastMobileState;
+      syncResponsiveSlots(vp.isMobile);
+      const curW = Math.max(280, ($('#wrap')?.clientWidth || vp.vw) - 12);
+      syncHud();
+      if (modeChanged || Math.abs(curW - (S.lastBuildW || 0)) >= 2) build();
+      else applyScale();
+      render();
+    });
     window.addEventListener('keydown', e => {
       if (e.defaultPrevented || document.querySelector('[role="dialog"].open[aria-modal=true]')) return;
       if (e.code === 'Escape') {
@@ -2273,6 +2273,26 @@
       };
     },
     pause: () => { if (S.playing) pause(); stopPreviews(); },
+    isExam: () => S.exam,
+    refreshGuide() {
+      if (!S.playing) return;
+      const count = S.counting || S.loading;
+      pause();
+      return play(count);
+    },
+    prepareRank() {
+      if (S.playing) pause();
+      if (S.wait) $('#waitExit').click();
+      S.loopA = S.loopB = null;
+      S.selectLoop = S.faster = false;
+      S.bpm = S.piece.bpm;
+      S.countIn = true;
+      $('#countIn').setAttribute('aria-pressed','true');
+      updateLoop();
+      syncHud();
+      seekBeat(0);
+    },
+    playRank: () => play(true),
     restartTake: () => {
       if (S.wait) return resetWait(true);
       seekBeat((S.loopA ?? 0)*S.bpb);
@@ -2372,6 +2392,7 @@
       return { ctx, at:start+.46 };
     },
     async playMidi(midi, dur = 0.9, voiceOverride = 'piano') {
+      if (window.PitchMeter?.ranking()) return false;
       const seq = S.previewSeq;
       const ctx = ensureCtx();
       const resumed = resumeAudio(ctx);
@@ -2385,6 +2406,7 @@
       return emit(midi, now + .01, Math.max(.08, dur), voice, .01, 0, S.previews);
     },
     hold(midi) {
+      if (window.PitchMeter?.ranking()) return {stop(){}};
       const seq = S.previewSeq;
       const ctx = ensureCtx();
       const resumed = resumeAudio(ctx), voice = S.voice;
@@ -2429,6 +2451,7 @@
       return { stop: stopAll };
     },
     async note(midi, dur) {
+      if (window.PitchMeter?.ranking()) return false;
       const seq = S.previewSeq;
       const ctx = ensureCtx();
       const resumed = resumeAudio(ctx), voice = S.voice;
@@ -2461,12 +2484,14 @@
     if (document.hidden && S.playing) pause();
   });
   boot().then(() => {
-    fillKeys(); wire(); applyScale(); render(); prepareAudio();
+    document.body.classList.remove('booting');
+    fillKeys(); wire(); prepareAudio();
     if (/debug=1/.test(location.search)) debugDump();
     if (/auto=1/.test(location.search)) autoTest();
     if (/kittest=1/.test(location.search)) kitTest();
   })
     .catch(err => {
+      document.body.classList.remove('booting');
       const error = document.createElement('div');
       error.setAttribute('role','alert');
       error.textContent = '载入失败，请检查曲谱或网络。' + err.message;
