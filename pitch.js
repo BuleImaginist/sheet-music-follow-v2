@@ -191,7 +191,7 @@
       btn.disabled = !guideAllowed();
       btn.setAttribute('aria-pressed', String(guideEnabled()));
       btn.textContent = guideEnabled() ? '唱名伴奏 · 开' : '唱名伴奏 · 关';
-      btn.title = btn.disabled ? '跟弹、抽考和独立模考不播放唱名' : '开关唱名伴奏，建议戴耳机';
+      btn.title = btn.disabled ? '跟弹、抽考和模考不播放唱名' : '开关唱名伴奏，建议戴耳机';
     }
     if ($('#pitchMode')) $('#pitchMode').disabled = assessing();
     if (bar) bar.classList.toggle('assessing', assessing());
@@ -201,7 +201,7 @@
     const hint = $('#pitchHint');
     if (hint) {
       hint.textContent = P.mock
-        ? (Math.abs(P.mockRate - 1) <= .005 ? '独立模考中（原速可上榜）· 暂停或跳转会退出' : '独立模考中 · 暂停或跳转会退出')
+        ? (Math.abs(P.mockRate - 1) <= .005 ? '模考中（原速可上榜）· 暂停或跳转会退出' : '模考中 · 暂停或跳转会退出')
         : P.interrupted ? '已退出模考，本轮仅供练习'
         : effective === 'mock' ? '纯谱、无伴奏、无实时纠错 · 选原速整曲完成后可提交上榜'
         : !guideAllowed() ? '跟弹和抽考不播放唱名'
@@ -221,7 +221,7 @@
   function guide() {
     const wait = window.SMF?.isWaitMode?.();
     if (!relative()) return '按谱面音高唱，建议戴耳机';
-    if (P.mock && P.melody.offset === null) return '独立模考 · 请按谱起唱';
+    if (P.mock && P.melody.offset === null) return '模考 · 请按谱起唱';
     if (P.melody.offset !== null) return '已定调 · ' + shiftLabel(P.melody.offset);
     return wait ? '首音自定，唱稳后推进' : guideEnabled() ? '先唱 3 音，定调后加入伴奏' : '播放后任选起音，按谱唱唱名';
   }
@@ -658,14 +658,14 @@
       return;
     }
     const independent = P.wasMock;
-    const level = g.score >= 95 ? (independent ? '非常熟练 · 核对唱名后换曲抽考' : '非常熟练 · 试试独立模考') :
-      g.score >= 90 ? (independent ? '熟练 · 巩固薄弱小节' : '熟练 · 可尝试独立模考') :
+    const level = g.score >= 95 ? (independent ? '非常熟练 · 核对唱名后换曲抽考' : '非常熟练 · 试试模考') :
+      g.score >= 90 ? (independent ? '熟练 · 巩固薄弱小节' : '熟练 · 可尝试模考') :
       g.score >= 80 ? '基本掌握 · 复习薄弱小节' : g.score >= 70 ? '尚需巩固 · 单练音程和节奏' :
       g.score >= 60 ? '初步掌握 · 放慢速度跟唱' : '建议从逐音练习开始';
     const full = P.scope.length === info.noteCount;
     $('#prLevel').textContent = !full ? '片段练习 · 仅评价选区' :
       g.confirmed * 5 < 4 * P.scope.length ? '确认完成音数不足 80% · 仅本地练习参考' :
-      P.usedGuide ? '伴奏练习 · 辅助练习不上榜' : level;
+      P.usedGuide ? '练习 · 辅助练习不上榜' : level;
     part('旋律', g.display.melody, 70);
     part('节奏', g.display.rhythm, 20);
     part('完整性', g.display.completeness, 10);
@@ -755,8 +755,8 @@
         : '';
       const practice = P.mode === '逐音练习' ? '逐音练习（按首次稳定发声评分）' : P.mode;
       const label = P.wasMock
-        ? (Math.abs(P.wasMockRate - 1) <= .005 ? '独立模考（原速）' : '独立模考（' + Math.round(P.wasMockRate * 100) + '%）')
-        : P.usedGuide ? '伴奏练习' : practice;
+        ? (Math.abs(P.wasMockRate - 1) <= .005 ? '模考（原速）' : '模考（' + Math.round(P.wasMockRate * 100) + '%）')
+        : P.usedGuide ? '练习' : practice;
       $('#prCoverage').textContent = tuning + ' · ' + label + ' · 应唱 ' + expected + ' 音 · 确认完成 ' + total + '/' + expected +
         '（' + Math.round(total * 100 / expected) + '%） · 未确认 ' + (expected - total) +
         ' 音 · 音准命中 ' + hit + '/' + expected + '（' + Math.round(hit * 100 / expected) + '%）' +
@@ -799,7 +799,7 @@
       return;
     }
     if (openModal && assessing() && !completed &&
-        !confirm('提前查看报告会退出本次独立模考，只保留本地练习分。确定结束吗？')) return;
+        !confirm('提前查看报告会退出本次模考，只保留本地练习分。确定结束吗？')) return;
     let ticket = null;
     if (openModal && completed && P.mock) {
       if (!P.ticket && P.ticketPromise) {

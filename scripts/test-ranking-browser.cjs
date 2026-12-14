@@ -116,7 +116,7 @@ async function test(){
     await page.tap('#prClose');
     await page.tap('#pitchReportBtn');
     await page.waitForSelector('#rankForm:visible');
-    assert.match(await page.innerText('#prCoverage'),/独立模考（原速）/);
+    assert.match(await page.innerText('#prCoverage'),/模考（原速）/);
     assert.equal(await page.isChecked('#rankConsent'),false);
     assert.ok(await page.isDisabled('#rankSend'));
     await page.check('#rankConsent');
@@ -147,7 +147,7 @@ async function test(){
     await page.tap('#mockStart');
     await page.waitForFunction(()=>PitchMeter.ranking());
     await page.waitForSelector('#pitchHint:visible');
-    assert.match(await page.innerText('#pitchHint'),/独立模考中/);
+    assert.match(await page.innerText('#pitchHint'),/模考中/);
     page.once('dialog',d=>d.dismiss());
     await page.tap('#pitchReportBtn');
     assert.ok(await page.evaluate(()=>PitchMeter.ranking()));
@@ -174,14 +174,14 @@ async function test(){
     await page.waitForFunction(()=>PitchMeter.assessing()&&!PitchMeter.ranking());
     await page.evaluate(()=>sing(3));
     await page.waitForSelector('#prDialog.open',{timeout:21500});
-    assert.match(await page.innerText('#prCoverage'),/独立模考（110%）/);
+    assert.match(await page.innerText('#prCoverage'),/模考（110%）/);
     assert.ok(Number(await page.innerText('#prScore'))>=90);
     assert.ok(await page.isHidden('#rankForm'));
     await page.locator('#prCheck input').first().check();
     await snap(page,'mock-report');
     await page.tap('#prClose');
     await page.tap('#pitchReportBtn');
-    assert.match(await page.innerText('#prCoverage'),/独立模考（110%）/);
+    assert.match(await page.innerText('#prCoverage'),/模考（110%）/);
     assert.equal(calls.length,traffic);
     assert.deepEqual(errors,[]);
     console.log({rates,score,calls,errors});

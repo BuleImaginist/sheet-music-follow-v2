@@ -7,7 +7,7 @@
 <style>
   @font-face{
     font-family:'StudyScore';
-    src:url('bravura-subset.otf?v=20261214v36a') format('opentype');
+    src:url('bravura-subset.otf?v=20261214v361') format('opentype');
     font-display:swap;
   }
   :root{
@@ -276,7 +276,13 @@
   }
   #views button{border:0; border-radius:0; min-height:28px; padding:5px 10px; font-weight:500}
   #examBtn{border-color:rgba(180,71,47,.42); color:var(--stamp)}
-  #quizBtn,#rankOpen{border-color:rgba(67,102,76,.42); color:var(--ok)}
+  #quizBtn{border-color:rgba(67,102,76,.42); color:var(--ok)}
+  #rankOpen{
+    font:700 14px/1 inherit; padding:8px 16px; min-height:36px;
+    background:linear-gradient(135deg,#c97a16,#b4472f); border-color:#b4472f; color:#fffdf7;
+    box-shadow:0 2px 8px rgba(180,71,47,.28); letter-spacing:.02em;
+  }
+  #rankOpen:hover:not(:disabled){filter:brightness(1.06); box-shadow:0 3px 10px rgba(180,71,47,.36)}
   #views [aria-pressed=true],#countIn[aria-pressed=true],#loop[aria-pressed=true],
   #faster[aria-pressed=true],#micBtn[aria-pressed=true],#metro.on{color:#fff8ef; background:var(--stamp); border-color:var(--stamp)}
   #waitBtn[aria-pressed=true]{color:#fff8ef; background:var(--ok); border-color:var(--ok)}
@@ -549,7 +555,11 @@
     -webkit-tap-highlight-color:transparent;
   }
   body.ui-mobile #mRestart{width:30px; padding:0; font-size:14px}
-  body.ui-mobile #mRankBtn{padding:0 8px; border-color:rgba(67,102,76,.42); color:var(--ok)}
+  body.ui-mobile #mRankBtn{
+    padding:0 12px; min-height:34px; font-size:13px; font-weight:700;
+    background:linear-gradient(135deg,#c97a16,#b4472f); border-color:#b4472f; color:#fffdf7;
+    box-shadow:0 2px 6px rgba(180,71,47,.26);
+  }
   body.ui-mobile #mPianoBtn{padding:0 9px}
   body.ui-mobile #mPianoBtn[aria-pressed="true"]{background:var(--ink); border-color:var(--ink); color:#fff}
   body.ui-mobile #mMaskSlot{display:inline-flex; flex:none}
@@ -830,6 +840,7 @@
     body.ui-mobile #pitchBar #pitchFlagWeak{display:none}
   }
   @media (max-width:360px) {
+    body.ui-mobile #mRankBtn{padding:0 9px; font-size:12px; min-height:32px}
     body.ui-mobile #waitBar .eacts{grid-template-columns:1.2fr 1fr 1fr 1fr}
     body.ui-mobile #waitBar .eacts button{padding-inline:1px}
     body.ui-mobile #pitchBar #pitchMode{font-size:11px}
@@ -983,7 +994,7 @@
   <div class="m-top-acts">
     <button id="mRestart" type="button" aria-label="回到开头">↺</button>
     <span id="mMaskSlot"></span>
-    <button id="mRankBtn" type="button" disabled aria-label="排行榜">榜单</button>
+    <button id="mRankBtn" type="button" disabled aria-label="排行榜">🏆 排行榜</button>
     <button id="mPianoBtn" type="button" aria-pressed="false" aria-label="展开或收起小钢琴">琴键</button>
   </div>
 </div>
@@ -1001,7 +1012,7 @@
       <span id="views"><button type="button" data-view="sheet">乐谱</button><button type="button" data-view="scroll">滚动</button></span>
       <button id="examBtn" type="button" title="从考曲随机抽题，切入纯谱模考与原速">随机抽考</button>
       <button id="quizBtn" type="button" title="考前 1 分钟识谱与听音速刷小测">考前速刷</button>
-      <button id="rankOpen" type="button" disabled title="查看本曲视唱排行榜与撤回成绩">排行榜</button>
+      <button id="rankOpen" type="button" disabled title="查看本曲视唱排行榜与撤回成绩">🏆 排行榜</button>
     </div>
   </div>
   <div class="picks-bar">
@@ -1043,8 +1054,8 @@
 <div id="pitchBar" hidden data-panel="mock">
   <div class="pitch-top">
     <span class="pitch-tabs" id="pitchTabs" role="tablist" aria-label="开麦模式">
-      <button type="button" id="tabMock" role="tab" aria-selected="true" class="on">独立模考</button>
-      <button type="button" id="tabGuide" role="tab" aria-selected="false">伴奏练习</button>
+      <button type="button" id="tabMock" role="tab" aria-selected="true" class="on">模考</button>
+      <button type="button" id="tabGuide" role="tab" aria-selected="false">练习</button>
     </span>
     <span id="mockControls" class="mock-controls">
       <select id="mockSpeed" aria-label="模拟考试速度">
@@ -1145,7 +1156,7 @@
       <button id="loop" type="button" title="框选 A-B 小节区间循环练习">循环</button>
       <button id="faster" type="button" aria-pressed="false" hidden title="循环区间每完整练完一遍自动 +5 BPM">渐进 +5</button>
       <button id="waitBtn" type="button" aria-pressed="false" title="走到每个音符自动暂停，弹对键或唱准音才推进">跟弹</button>
-      <button id="micBtn" disabled type="button" aria-pressed="false" title="打开模拟考试（含独立模考与伴奏练习）">模拟考试</button>
+      <button id="micBtn" disabled type="button" aria-pressed="false" title="打开模拟考试（含模考与练习）">模拟考试</button>
       <button id="metro" type="button" aria-pressed="false">节拍器</button>
     </div>
     <span class="more-wrap" id="moreWrap">
@@ -1337,14 +1348,14 @@
 <div id="rankMask" hidden></div>
 <section id="rankDialog" aria-modal="true" role="dialog" aria-labelledby="rankTitle" hidden>
   <div class="rank-head"><b id="rankTitle">视唱排行榜</b><button type="button" id="rankClose" class="x" aria-label="关闭排行榜">×</button></div>
-  <p>自由起调 · 原速独立模考 · 近 30 天前 20 名</p>
-  <p class="rank-desc">在主界面点击「模拟考试」完成原速独立模考（确认音符 ≥ 80%）后，即可在报告页自愿填写昵称提交上榜。每个浏览器每曲只保留最高分，清除 Cookie 后无法在本机撤回。</p>
+  <p>自由起调 · 原速模考 · 近 30 天前 20 名</p>
+  <p class="rank-desc">在主界面点击「模拟考试」完成原速模考（确认音符 ≥ 80%）后，即可在报告页自愿填写昵称提交上榜。每个浏览器每曲只保留最高分，清除 Cookie 后无法在本机撤回。</p>
   <div id="rankStatus" role="status"></div>
   <button id="rankRemove" type="button" hidden>撤回我的本曲成绩</button>
   <ol id="rankList"></ol>
 </section>
 <script>
-  window.SMF_VERSION = '20261214v36a';
+  window.SMF_VERSION = '20261214v361';
   // Keep keyboard focus and shortcuts inside the active exercise.
   window.practiceDialog = (dlg, open) => {
     if (open) {
@@ -1384,16 +1395,16 @@
     }
   });
   if (/^https?:$/.test(location.protocol) && 'serviceWorker' in navigator) {
-    navigator.serviceWorker.register('sw.js?v=20261214v36a').catch(() => {});
+    navigator.serviceWorker.register('sw.js?v=20261214v361').catch(() => {});
   }
 </script>
-<script src="audio.js?v=20261214v36a"></script>
-<script src="player.js?v=20261214v36a"></script>
-<script src="keyboard.js?v=20261214v36a"></script>
-<script src="intonation.js?v=20261214v36a"></script>
-<script src="scoring.js?v=20261214v36a"></script>
-<script src="ranking.js?v=20261214v36a"></script>
-<script src="pitch.js?v=20261214v36a"></script>
-<script src="quiz.js?v=20261214v36a"></script>
+<script src="audio.js?v=20261214v361"></script>
+<script src="player.js?v=20261214v361"></script>
+<script src="keyboard.js?v=20261214v361"></script>
+<script src="intonation.js?v=20261214v361"></script>
+<script src="scoring.js?v=20261214v361"></script>
+<script src="ranking.js?v=20261214v361"></script>
+<script src="pitch.js?v=20261214v361"></script>
+<script src="quiz.js?v=20261214v361"></script>
 </body>
 </html>

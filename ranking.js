@@ -86,9 +86,9 @@
     if (!captureOk) {
       $('rankEligibility').textContent = captureReason || '收音异常，本次不可提交上榜，请重测。';
     } else if (!isMock) {
-      $('rankEligibility').textContent = '仅保留本地练习分。完成原速独立模考后可在报告中提交上榜。';
+      $('rankEligibility').textContent = '仅保留本地练习分。完成原速模考后可在报告中提交上榜。';
     } else if (!isFullSpeedMock) {
-      $('rankEligibility').textContent = '变速模考仅保留本地报告；选择原速独立模考可提交上榜。';
+      $('rankEligibility').textContent = '变速模考仅保留本地报告；选择原速模考可提交上榜。';
     } else if (!enough) {
       $('rankEligibility').textContent = '确认完成的音符不足 80%，本轮仅保留本地评分。';
     } else if (!ticket) {
@@ -101,7 +101,7 @@
       };
       form.hidden = false;
       expiryTimer = setTimeout(checkExpiry, Math.max(0, expiresAt - Date.now()));
-      $('rankEligibility').textContent = '原速独立模考达标 · 可自愿提交上榜，点击提交前不会发送成绩。';
+      $('rankEligibility').textContent = '原速模考达标 · 可自愿提交上榜，点击提交前不会发送成绩。';
     }
     validate();
   }
@@ -145,7 +145,7 @@
       if (seq !== view) return;
       if (result.scheme !== SightReading.version) throw Error('服务器尚未更新排行榜版本，请刷新页面或联系维护者。');
       $('rankStatus').textContent = result.mine ? '我的最高分 ' + result.mine.score + ' · 第 ' + result.mine.rank + ' 名' :
-        result.rows.length ? '共 ' + result.count + ' 条成绩' : '还没有成绩，完成原速独立模考即可提交。';
+        result.rows.length ? '共 ' + result.count + ' 条成绩' : '还没有成绩，完成原速模考即可提交。';
       $('rankRemove').hidden = !result.mine;
       for (const row of result.rows) {
         const li = document.createElement('li');
