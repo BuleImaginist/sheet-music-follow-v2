@@ -10,7 +10,7 @@ const path=require('node:path');
 const Melody=require('../intonation.js');
 const pieces=new Map(require('../data/pieces.json').pieces.map(p=>[p.no,p]));
 const root=path.resolve(__dirname,'..');
-const minute=60000, day=1440*minute, lifetime=30*day;
+const minute=60000, day=1440*minute, lifetime=30*day, ticketLifetime=15*minute;
 const random=()=>randomBytes(32).toString('hex');
 const fail=(status,message)=>{ throw Object.assign(new Error(message),{status}); };
 const invalid=()=>fail(400,'提交内容无效，请检查后重试。');
@@ -60,7 +60,7 @@ function makeServer({preview=false,file=':memory:',origin,secret=random(),clock=
   const run=(sql,...params)=>db.prepare(sql).run(...params);
   function prune(now) {
     for (const [key,b] of buckets) if (now>=b.until) buckets.delete(key);
-    run('DELETE FROM tickets WHERE started<=?',now-15*minute);
+    run('DELETE FROM tickets WHERE started<=?',now-ticketLifetime);
     run('DELETE FROM best WHERE saved<=?',now-lifetime);
   }
   prune(clock());
@@ -98,11 +98,11 @@ function makeServer({preview=false,file=':memory:',origin,secret=random(),clock=
       if (get('SELECT COUNT(*) AS n FROM tickets').n>=5000) fail(429,'挑战人数较多。');
       const ticket=random();
       run('INSERT OR REPLACE INTO tickets VALUES (?,?,?,?)',hash(ticket),owner,piece,now);
-      return {ticket};
+      return {ticket,ttlMs:ticketLifetime};
     }
     if (route==='remove') {
       run('DELETE FROM best WHERE piece=? AND owner=?',piece,owner);
-      run('DELETE FROM tickets WHERE owner=?',owner);
+      run('DELETE FROM tickets WHERE owner=? AND piece=?',owner,piece);
       return {removed:true};
     }
     limit('posts:'+owner,4,minute,now);
@@ -117,7 +117,7 @@ function makeServer({preview=false,file=':memory:',origin,secret=random(),clock=
     if (grade.valid*5<p.noteCount*4) fail(400,'覆盖不足 80%。');
     const token=hash(ticket);
     const t=get('SELECT started FROM tickets WHERE token=? AND owner=? AND piece=?',token,owner,piece);
-    if (!t || now-t.started>=15*minute) fail(409,'本次挑战已失效或已提交，请重新挑战。');
+    if (!t || now-t.started>=ticketLifetime) fail(409,'本次挑战已失效或已提交，请重新挑战。');
     if (now-t.started < p.beats*minute/p.bpm-250) fail(409,'请完整唱完本曲。');
     run('DELETE FROM best WHERE piece=? AND saved<=?',piece,now-lifetime);
     if (get('SELECT 1 FROM best WHERE piece=? AND name=? AND owner<>?',piece,name,owner))

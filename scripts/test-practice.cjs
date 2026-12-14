@@ -65,6 +65,34 @@ test('跟弹首音要求连续稳定，重启一轮后重定调',()=>{
   assert.equal(new Melody().offset,null);
 });
 
+test('三帧有效音即参与实时定调，稀疏和混合帧数与报告一致',()=>{
+  for(const counts of [[3,3,3],[4,4,4],[5,5,5],[2,5,4,3]]) {
+    const m=new Melody();
+    counts.forEach((frames,index)=>{
+      for(let i=0;i<frames;i++) m.record({index},frames===2 ? 600 : 300);
+    });
+    assert.equal(m.offset,300);
+    assert.equal(m.result().offset,m.offset);
+    assert.equal(m.result().notes.length,3);
+  }
+});
+
+test('逐音首答排除瞬间滑音和中断，纠正后保留第一次稳定偏差',()=>{
+  const m=new Melody('strict');
+  const sing=(index,diff,t)=>m.waitAttempt({index},diff,t);
+  assert.equal(sing(0,500,0),null);
+  assert.equal(sing(0,500,25),null);
+  assert.equal(sing(0,500,150),null);
+  for (const t of [175,200,225]) assert.equal(sing(0,0,t),null);
+  assert.equal(sing(0,0,275),'hit');
+  for (const t of [300,340,380]) assert.equal(sing(1,500,t),null);
+  assert.equal(sing(1,500,420),'miss');
+  assert.equal(sing(1,500,450),null);
+  for (const t of [480,520,560]) assert.equal(sing(1,0,t),null);
+  assert.equal(sing(1,0,600),'hit');
+  assert.deepEqual(m.result().notes.map(n=>n.cents),[0,500]);
+});
+
 test('曲库的音高、时值、曲号、小节以及音符数一致',()=>{
   const pieces=JSON.parse(read('data/pieces.json')).pieces;
   const notes=JSON.parse(read('data/notes.json'));
@@ -94,5 +122,6 @@ test('脚本、字体、曲谱和离线缓存的发布版本一致',()=>{
   }
   assert.ok(html.includes('sw.js?v='+version));
   assert.ok(player.includes(pack));
+  assert.ok(read('deploy/check.sh').includes('ranking.js?v='+version));
   for (const file of ['pieces','notes','keys']) assert.ok(sw.includes('data/'+file+'.json'));
 });

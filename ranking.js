@@ -4,6 +4,7 @@
   const $ = id => document.getElementById(id);
   const panel = $('rankDialog'), form = $('rankForm');
   let piece, attempt, busy=false, launching=false, returnToReport=false, view=0;
+  let reportPiece=null, expiryTimer, expiresAt=0;
   async function api(path, data) {
     const ctrl=new AbortController();
     const timeout=setTimeout(()=>ctrl.abort(),9000);
@@ -30,12 +31,33 @@
     } finally { clearTimeout(timeout); }
   }
 
-  function report(ticket, info, cents, grade) {
+  function discard() {
+    reportPiece=null;
+    clearForm();
+  }
+  function clearForm() {
+    clearTimeout(expiryTimer);
+    attempt=null;
+    form.hidden=true;
     form.reset();
+  }
+  function finish(message, detail='') {
+    clearForm();
+    $('rankEligibility').textContent=message;
+    $('rankResult').textContent=detail;
+    validate();
+  }
+  function checkExpiry() {
+    if (attempt && !busy && Date.now()>=expiresAt) finish('挑战已过期，请重新挑战。');
+  }
+  function report(ticket, info, cents, grade) {
+    clearForm();
+    reportPiece=info.no;
     $('rankResult').textContent='';
     const enough=grade.valid*5>=info.noteCount*4 && cents.length===info.noteCount;
     attempt=ticket && enough ? {ticket,piece:info.no,cents} : null;
     form.hidden=!attempt;
+    if (attempt) expiryTimer=setTimeout(checkExpiry,Math.max(0,expiresAt-Date.now()));
     $('rankEligibility').textContent=attempt ? '挑战完成 · 可自愿上榜，提交前不会发送成绩。' :
       ticket ? '有效覆盖不足 80%，本轮仅保留本地评分。' :
       '本次为练习分。点「本曲排行榜」开始无伴奏挑战。';
@@ -51,6 +73,7 @@
   form.addEventListener('input',validate);
   form.addEventListener('submit',async e=>{
     e.preventDefault();
+    checkExpiry();
     validate();
     if ($('rankSend').disabled) return;
     const current=attempt;
@@ -61,15 +84,11 @@
     try {
       const result=await api('submit',{...current,name,consent:true});
       if (current!==attempt) return;
-      form.hidden=true;
-      form.reset();
-      attempt=null;
-      $('rankEligibility').textContent='成绩已处理';
-      $('rankResult').textContent=(result.updated?'已上榜':'已保留更高或相同成绩')+
-        ' · 最高 '+result.score+' 分 · 第 '+result.rank+' 名';
+      finish('成绩已处理',(result.updated?'已上榜':'已保留更高或相同成绩')+
+        ' · 最高 '+result.score+' 分 · 第 '+result.rank+' 名');
     } catch(err) {
       if (current===attempt) $('rankResult').textContent=err.message;
-    } finally { busy=false; validate(); }
+    } finally { busy=false; checkExpiry(); validate(); }
   });
 
   async function refresh() {
@@ -105,7 +124,7 @@
       $('prMask').classList.remove('open');
     }
     window.SMF.pause();
-    window.PitchMeter.stop();
+    window.PitchMeter.stop(!window.PitchMeter.isActive() && !$('pitchBar').hidden);
     piece=window.SMF.pieceInfo();
     $('rankTitle').textContent='音准榜 · '+piece.title;
     panel.hidden=$('rankMask').hidden=false;
@@ -121,6 +140,7 @@
     panel.hidden=$('rankMask').hidden=true;
     panel.classList.remove('open');
     if (returnToReport) {
+      reopen();
       $('prDialog').classList.add('open');
       $('prMask').classList.add('open');
       returnToReport=false;
@@ -131,15 +151,15 @@
     if (launching) return;
     const seq=++view;
     returnToReport=false;
-    attempt=null;
-    form.reset();
     launching=true;
     $('rankStart').disabled=true;
     $('rankRemove').hidden=true;
     $('rankStatus').textContent='请允许麦克风，准备开始…';
     try {
       const ok=await window.PitchMeter.challenge(async()=>{
+        const start=Date.now();
         const result=await api('start',{piece:piece.no});
+        if (seq===view) expiresAt=start+(result.ttlMs ?? 900000);
         return result.ticket;
       });
       if (seq!==view) return;
@@ -154,12 +174,14 @@
     }
   };
   $('rankRemove').onclick=async()=>{
-    if (!confirm('撤回本浏览器在这首曲目的公开成绩？')) return;
+    if (!confirm('撤回本浏览器在这首曲目的公开成绩？本曲待提交的挑战也会取消。')) return;
     const seq=++view;
     $('rankRemove').disabled=true;
     $('rankStart').disabled=true;
     try {
-      await api('remove',{piece:piece.no});
+      const no=piece.no;
+      await api('remove',{piece:no});
+      if (reportPiece===no) finish('已撤回本曲公开成绩');
       if (seq===view) await refresh();
     } catch(err) {
       if (seq===view) {
@@ -171,5 +193,10 @@
   $('rankOpen').onclick=$('prRank').onclick=open;
   $('rankMask').onclick=$('rankClose').onclick=close;
   panel.addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();close();}});
-  window.RankBoard={report};
+  function reopen() {
+    checkExpiry();
+    $('rankConsent').checked=false;
+    validate();
+  }
+  window.RankBoard={report,reopen,discard};
 })();

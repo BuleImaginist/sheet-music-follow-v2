@@ -97,6 +97,26 @@ test('同曲保留最高分，昵称归一化，同分并列，浏览器可撤�
   advance(30*86400000);
   assert.equal((await b.board()).count,0);
 });
+test('撤回只影响同曲成绩和凭证，其他曲目的挑战仍能提交一次',async t=>{
+  const {client,advance}=await setup(t), c=client();
+  const original=await c.start();
+  advance(16000);
+  await c.request('submit',original);
+  const {ticket,ttlMs}=await c.request('start',{piece:'19'});
+  assert.equal(ttlMs,900000);
+  const other={...original,piece:'19',ticket,cents:Array(22).fill(0)};
+  advance(40000);
+  await c.request('remove',{piece:'08'});
+  assert.equal((await c.board()).mine,null);
+  assert.equal((await c.request('submit',other)).score,100);
+  await c.request('submit',other,409);
+  const pending=await c.start();
+  advance(16000);
+  await c.request('remove',{piece:'08'});
+  await c.request('submit',pending,409);
+  assert.equal((await c.request('board?piece=19')).mine.score,100);
+});
+
 test('低覆盖率和非整数偏差无法上榜，错误请求同样限频',async t=>{
   const {client,advance}=await setup(t),c=client(),body=await c.start();
   advance(16000);

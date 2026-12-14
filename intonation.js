@@ -8,6 +8,7 @@
   };
   const inOctave = cents => ((cents + 600) % 1200 + 1200) % 1200 - 600;
   const tolerance = 60;
+  const minFrames = 3;
 
   class Melody {
     // Missing notes and broken intervals earn no points. The full scope
@@ -52,17 +53,36 @@
       }
     }
 
-    record(target, diff, wait) {
+    // Only the first stable attempt earns a score. Corrections still advance the cursor.
+    waitAttempt(target, diff, now) {
+      const error = this.error(diff);
+      if (error === null) return null;
+      const ok = Math.abs(error) <= tolerance;
+      let run = this.hold;
+      if (!run || run.index !== target.index || now-run.last > 90 ||
+          run.ok !== ok || Math.abs(this.error(diff-run.first,0)) > 45) {
+        run = this.hold = {index:target.index, start:now, first:diff, ok, samples:[]};
+      }
+      run.last = now;
+      if (run.samples.length < 60) run.samples.push(diff);
+      if (run.samples.length < minFrames || now-run.start < 95) return null;
+      if (!this.records.has(target.index)) {
+        this.records.set(target.index,{...target, samples:run.samples.slice()});
+        return ok ? 'hit' : 'miss';
+      }
+      return ok ? 'hit' : null;
+    }
+
+    record(target, diff) {
       let rec = this.records.get(target.index);
       if (!rec) {
         rec = {...target, samples:[]};
         this.records.set(target.index, rec);
       }
       rec.samples.push(diff);
-      if (wait && rec.samples.length > 60) rec.samples.shift();
       // One vote per note. A long held note must not outweigh two shorter notes.
-      if (this.offset === null && !wait && rec.samples.length === 5) {
-        const initial = [...this.records.values()].filter(r => r.samples.length >= 3);
+      if (this.offset === null && rec.samples.length === minFrames) {
+        const initial = [...this.records.values()].filter(r => r.samples.length >= minFrames);
         if (initial.length >= 3) {
           this.offset = Math.round(median(initial.slice(0,3).map(r => median(r.samples))));
         }
@@ -75,7 +95,7 @@
     }
 
     result() {
-      const valid = [...this.records.values()].filter(r => r.samples.length >= 3);
+      const valid = [...this.records.values()].filter(r => r.samples.length >= minFrames);
       if (!valid.length || (this.mode === 'relative' && valid.length < 2)) return null;
       // Short excerpts may end before a third note. Anchor to the first, so
       // a wrong second note cannot pull both errors inside the tolerance.

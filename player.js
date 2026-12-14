@@ -772,6 +772,20 @@
     svg.querySelectorAll('.on').forEach(e => e.classList.remove('on'));
     if (idx < 0) return;
     svg.querySelectorAll('[data-i="' + idx + '"]').forEach(el => el.classList.add('on'));
+    keepNoteVisible();
+  }
+
+  // A short landscape viewport may show only the whitespace above the first staff.
+  function keepNoteVisible() {
+    if (!isSheet() || !document.body.classList.contains('ui-mobile')) return;
+    const wrap = $('#wrap');
+    if (wrap.clientHeight >= 150) return;
+    const note = $('#score .nh.on');
+    if (!note) return;
+    const box = note.getBoundingClientRect(), view = wrap.getBoundingClientRect();
+    if (box.top < view.top || box.bottom > view.bottom) {
+      wrap.scrollTop += (box.top + box.bottom - view.top - view.bottom)/2;
+    }
   }
 
   function fmtTime(beat) {
@@ -1228,7 +1242,10 @@
         const bpm = faster ? Math.min(S.bpm + 5, S.piece.bpm, 240) : S.bpm;
         const notes = S.notes.filter(n => n.s >= firstBeat && n.s < loopEnd() &&
           (n.s - firstBeat) * 60 / bpm < .12);
-        for (const n of notes) fire(n, boundary + (n.s - firstBeat) * 60 / bpm, bpm);
+        // A new free-key loop has no tuning yet. Never queue the old guide.
+        if (!window.PitchMeter?.freeKey()) {
+          for (const n of notes) fire(n, boundary + (n.s - firstBeat) * 60 / bpm, bpm);
+        }
         if (S.metro) metroClick(boundary, true);
         S.nextPass = { bpm, notes, clicked: S.metro };
       }
@@ -1368,6 +1385,7 @@
   function fillKeys() {
     const sel = $('#key');
     sel.innerHTML = PITCH_NAMES.map((n, i) => '<option value="' + i + '">' + n + '</option>').join('');
+    sel.value = String(S.keyDoPc);
     sel.addEventListener('change', () => {
       S.keyDoPc = +sel.value;
       // 主动改 1= 调号时自动切到首调模式，避免操作后毫无变化
@@ -1676,6 +1694,12 @@
         fb.dataset.kind = kind;
       }
     }
+    window.SMF.waitMiss = index => {
+      if (S.wait && !S.waitDone && S.notes[S.waitIdx]?.index === index) {
+        S.waitStats.attempted.add(index);
+        syncWaitBar('首次偏音，再唱一次', 'warn');
+      }
+    };
     window.SMF.refreshWaitLabel = () => { if (S.wait && !S.waitDone) syncWaitBar(); };
     function resetWait(fromStart = false) {
       if (!S.notes.length) return;
@@ -1853,10 +1877,8 @@
     const zero = $('#synczero');
     if (zero) zero.addEventListener('click', e => {
       e.stopPropagation();
-      S.syncMs = 0;
       $('#sync').value = 0;
-      $('#syncv').textContent = '0 ms';
-      save();
+      $('#sync').dispatchEvent(new Event('input'));
     });
 
     // 节拍器开关（记住上次选择）
@@ -2086,6 +2108,11 @@
 
     const layoutChoice=$('#layoutChoice');
     layoutChoice.value=document.body.dataset.layout;
+    $('#restoreAuto').onclick=()=>{
+      openMore(false);
+      layoutChoice.value='auto';
+      window.SMFLayout.choose('auto');
+    };
     layoutChoice.addEventListener('change',()=>{
       openMore(false);
       window.SMFLayout.choose(layoutChoice.value);
@@ -2191,6 +2218,7 @@
     stage.addEventListener('selectstart', e => e.preventDefault());
     stage.addEventListener('contextmenu', e => e.preventDefault());
 
+    if (window.ResizeObserver) new ResizeObserver(keepNoteVisible).observe($('#wrap'));
     window.SMFLayout.subscribe(vp=>{
       const modeChanged = lastMobileState!==null && vp.isMobile !== lastMobileState;
       syncResponsiveSlots(vp.isMobile);
@@ -2208,6 +2236,7 @@
         if (pad && pad.classList.contains('open')) { openPad(false); return; }
         if (S.selectLoop) { S.selectLoop = false; S.loopA = S.loopB = null; updateLoop(); return; }
       }
+      if (e.target.closest?.('#kb .key') && ['ArrowLeft','ArrowRight','Home','End'].includes(e.code)) return;
       const tag = e.target && e.target.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
       if (e.altKey && e.code === 'ArrowLeft') { e.preventDefault(); window._stepPiece?.(-1); return; }

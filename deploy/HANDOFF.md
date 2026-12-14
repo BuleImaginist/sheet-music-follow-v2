@@ -1,4 +1,4 @@
-# 给服务器维护者及其 Agent · 五线谱跟弹 V3.4
+# 给服务器维护者及其 Agent · 五线谱跟弹 V3.4.1
 
 ## 最短路径
 
@@ -28,8 +28,8 @@ sh deploy/check.sh https://music.example.org/
 - 浏览器按页面相对路径请求 `api/rank/`，无需修改 JavaScript。代理应剥离应用前缀，给 Node 的路径为 `/api/rank/...`。若现有部署必须保留静态站，可仅代理该子路径，前端同步更新根目录的 index.html、全部运行 JS、字体、data 和 samples JSON 及许可文件，尤其是 ranking.js、intonation.js 和 sw.js。
 - 反代必须**覆盖** `X-Real-IP`，使用可信的客户端地址，切勿原样透传浏览器提供的 IP 请求头。若前面有 CDN，只信任实际代理出口。保持同源 HTTPS，保留 Origin、Cookie、Set-Cookie、X-Practice。接口不可缓存或写请求体日志。不要让公网绕开代理直达 Node。
 - 如果没有 Docker，使用支持 node:sqlite 的 Node.js，已在 22.14 测试，无 npm 运行依赖。创建仅服务用户可写的私有持久目录，在应用目录外设置 `SMF_DB=/var/lib/smf/best.sqlite`，设置 `SMF_ORIGIN=https://music.example.org`（仅协议和主机，非默认端口保留，不含子路径或尾斜杠），由进程管理器常驻运行 `node server/ranking.cjs`，可用 `PORT` 改默认 8787。不要设置 SMF_CONTAINER。首次启动在库旁生成 .key 文件，备份和升级须保留。
-- 发布前可执行 `SMF_CHECK_ONLY=1 sh deploy/install.sh https://music.example.org/` 只校验 Compose 并输出代理片段。测试环境可用 `node server/ranking.cjs --preview`，仅本机、内存库，访问 http://127.0.0.1:8787/。
-- 旧缓存处理：对首页和 sw.js 使用重新验证，避免 CDN 忽略资源版本参数，不缓存 /api/rank/。更新后关闭所有旧页面再打开，检查版本 20261213v22。客户端临时强制手机布局可追加 ?ui=mobile。
+- 发布前可执行 `SMF_CHECK_ONLY=1 sh deploy/install.sh https://music.example.org/` 只校验 Compose 并输出代理片段。安装脚本将主机名转小写、移除默认端口 443，保留其他合法端口和原始路径大小写。测试环境可用 `node server/ranking.cjs --preview`，仅本机、内存库，访问 http://127.0.0.1:8787/。
+- 旧缓存处理：对首页和 sw.js 使用重新验证，避免 CDN 忽略资源版本参数，不缓存 /api/rank/。更新后关闭所有旧页面再打开，检查版本 20261213v23。客户端临时强制手机布局可追加 ?ui=mobile。
 - 旧版站点兼容与业务确认：保留原曲目，现当代及出处不详曲目的公开授权仍需站点负责人核实。上线前确认公开昵称规则、用户撤回渠道和日志/备份保留周期。
 
 ## 接口已经内置
@@ -37,9 +37,9 @@ sh deploy/check.sh https://music.example.org/
 | 相对接口 | 输入及效果 |
 |---|---|
 | GET api/rank/board?piece=08 | 返回 rows、count、mine。各曲独立，只展示前 20 条，同分并列 |
-| POST api/rank/start | 仅传 piece。服务端发起 15 分钟有效的一次性挑战，签发 HttpOnly、Secure、SameSite=Strict 的浏览器凭据。同浏览器新挑战替换旧挑战 |
+| POST api/rank/start | 仅传 piece。服务端返回 ticket 和有效期 ttlMs（毫秒），发起 15 分钟有效的一次性挑战，签发 HttpOnly、Secure、SameSite=Strict 的浏览器凭据。同浏览器新挑战替换旧挑战 |
 | POST api/rank/submit | 仅允许 piece、ticket、name、consent=true、cents。cents 是按整曲音符顺序排列的整数音分偏差或 null。服务器重算，不接收客户端总分或录音 |
-| POST api/rank/remove | 仅传 piece。撤回本浏览器在该曲的公开记录 |
+| POST api/rank/remove | 仅传 piece。撤回本浏览器在该曲的公开记录，同时取消本曲待提交的挑战，其他曲目不受影响 |
 
 写入使用同源 JSON、X-Practice: 1 和有效 Cookie（初次 start 除外）。服务端校验曲号、数量、时长、覆盖率、昵称和票据。数据库写入与票据消费在同一事务完成，重复使用或并发重复提交只有第一次能成功。成绩表按浏览器和曲目唯一，分数更高才能覆盖并续期。同曲昵称先做 NFKC 归一化，英文字母不区分大小写。没有身份认证，换设备、清 Cookie、多人共用浏览器均会影响身份。生产库只存匿名标识、昵称、曲号、分数、时间及短期票据，不保存逐音数组或音频。30 天后的成绩从公开查询排除，每分钟清理过期项。
 

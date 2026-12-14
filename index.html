@@ -7,7 +7,7 @@
 <style>
   @font-face{
     font-family:'StudyScore';
-    src:url('bravura-subset.otf?v=20261213v22') format('opentype');
+    src:url('bravura-subset.otf?v=20261213v23') format('opentype');
     font-display:swap;
   }
   :root{
@@ -835,7 +835,32 @@
     body.ui-mobile #pitchBar .pitch-lvl{display:none}
   }
   @media (max-height:360px) {
-    body.ui-mobile[data-orient="landscape"] #stage.sheet{min-height:65px}
+    body.ui-mobile[data-orient="landscape"] #stage.sheet{min-height:0}
+  }
+  @media(max-height:300px) {
+    body.ui-mobile[data-orient="landscape"]:has(#keys:not(.folded)) #mProgSlot{display:none}
+  }
+  @media(max-width:480px) {
+    body.ui-mobile[data-orient="landscape"] #pitchBar{max-height:82px}
+    body.ui-mobile[data-orient="landscape"] #pitchBar .pitch-top{flex-wrap:wrap}
+    body.ui-mobile[data-orient="landscape"] #pitchBar .eacts{width:100%;max-width:100%;gap:3px}
+    body.ui-mobile[data-orient="landscape"] #pitchBar .eacts button{padding-inline:2px}
+    body.ui-mobile[data-orient="landscape"] #pitchBar #pitchDev{max-width:42px}
+    body.ui-mobile[data-orient="landscape"] #pitchBar #pitchMode{font-size:11px}
+  }
+  #restoreAuto{display:none}
+  @media(max-width:767px),(max-height:580px) {
+    body[data-layout="desktop"] #restoreAuto{
+      display:block;position:fixed;z-index:15;top:calc(6px + var(--sat));right:calc(8px + var(--sar));
+      background:var(--ink);color:white;border:0;border-radius:10px;padding:10px 12px;font-size:14px
+    }
+  }
+  #micBtn:disabled,#mMicBtn:disabled,#rankOpen:disabled{opacity:.55;cursor:wait}
+  body.ui-mobile #pitchBar.rank-notice:not(.has-error) #pitchHint{display:block;font-weight:600;color:var(--stamp)}
+  body.ui-mobile #pitchBar.rank-notice .pitch-foot{order:-1}
+  body.ui-mobile[data-orient="landscape"] #pitchBar.rank-notice{max-height:68px}
+  @media(max-width:480px) {
+    body.ui-mobile[data-orient="landscape"] #pitchBar.rank-notice{max-height:104px}
   }
 </style>
 </head>
@@ -880,6 +905,8 @@
       if (!frame) frame=requestAnimationFrame(()=>{frame=0; update();});
     };
     function settle(){
+      // A restored page can resume before animation frames start running again.
+      update();
       queue();
       setTimeout(queue,180);
       setTimeout(queue,650);
@@ -909,6 +936,7 @@
     };
   })();
 </script>
+<button id="restoreAuto" type="button">恢复自动布局</button>
 <div id="loadStatus" role="status"><span>正在载入曲谱…</span><button id="loadRetry" type="button" hidden>重试</button></div>
 <script>
   const retryLoad = document.getElementById('loadRetry');
@@ -1067,7 +1095,7 @@
       <button id="loop" type="button" title="框选 A-B 小节区间循环练习">循环</button>
       <button id="faster" type="button" aria-pressed="false" hidden title="循环区间每完整练完一遍自动 +5 BPM">渐进 +5</button>
       <button id="waitBtn" type="button" aria-pressed="false" title="走到每个音符自动暂停，弹对键或唱准音才推进">跟弹</button>
-      <button id="micBtn" type="button" aria-pressed="false" title="默认自由起调，用唱名唱出相对旋律。仅本机测音高，不识别发音">测音准</button>
+      <button id="micBtn" disabled type="button" aria-pressed="false" title="默认自由起调，用唱名唱出相对旋律。仅本机测音高，不识别发音">测音准</button>
       <button id="metro" type="button" aria-pressed="false">节拍器</button>
     </div>
     <span class="more-wrap" id="moreWrap">
@@ -1077,7 +1105,7 @@
         <div class="m-item"><label for="layoutChoice"><b>界面布局</b></label>
           <select id="layoutChoice"><option value="auto">自动识别</option><option value="mobile">手机布局</option><option value="desktop">电脑布局</option></select>
         </div>
-        <div class="m-item"><b>本曲音准榜</b><button type="button" id="rankOpen">排行榜与挑战</button></div>
+        <div class="m-item"><b>本曲音准榜</b><button type="button" id="rankOpen" disabled>排行榜与挑战</button></div>
         <div class="m-mobile-sec">
           <div class="m-grid-2" id="mModeSlot"></div>
           <div id="mVoiceSlot"></div>
@@ -1122,7 +1150,7 @@
     <button id="mPlay" type="button" aria-label="播放或暂停">▶</button>
     <button id="mVoiceBtn" class="m-tab" type="button"><b id="mVoiceVal">钢琴</b><span>音色</span></button>
     <button id="mSpeedBtn" class="m-tab" type="button"><b id="mSpeedVal">100</b><span id="mSpeedSub">BPM</span></button>
-    <button id="mMicBtn" class="m-tab" type="button" aria-pressed="false"><b>测音</b><span>音准</span></button>
+    <button id="mMicBtn" disabled class="m-tab" type="button" aria-pressed="false"><b>测音</b><span>加载中</span></button>
     <button id="mMoreBtn" class="m-tab" type="button" aria-expanded="false"><b>⋯</b><span>功能</span><i id="mMoreDot" hidden></i></button>
   </div>
 </div>
@@ -1259,7 +1287,7 @@
   <ol id="rankList"></ol>
 </section>
 <script>
-  window.SMF_VERSION = '20261213v22';
+  window.SMF_VERSION = '20261213v23';
   // Keep keyboard focus and shortcuts inside the active exercise.
   window.practiceDialog = (dlg, open) => {
     if (open) {
@@ -1278,16 +1306,30 @@
     e.preventDefault();
     items[(pos + (e.shiftKey ? -1 : 1) + items.length) % items.length]?.focus();
   }, true);
+  window.addEventListener('DOMContentLoaded', () => {
+    const rank = document.getElementById('rankOpen');
+    rank.disabled = !window.RankBoard || !window.PitchMeter;
+    if (rank.disabled) rank.textContent = '组件未加载，请刷新';
+    if (!window.PitchMeter) {
+      for (const id of ['micBtn','mMicBtn']) {
+        const button = document.getElementById(id);
+        button.disabled = false;
+        button.textContent = '重载测音';
+        button.title = '测音组件未加载，点击刷新页面重试';
+        button.onclick = () => location.reload();
+      }
+    }
+  });
   if (/^https?:$/.test(location.protocol) && 'serviceWorker' in navigator) {
-    navigator.serviceWorker.register('sw.js?v=20261213v22').catch(() => {});
+    navigator.serviceWorker.register('sw.js?v=20261213v23').catch(() => {});
   }
 </script>
-<script src="audio.js?v=20261213v22"></script>
-<script src="player.js?v=20261213v22"></script>
-<script src="keyboard.js?v=20261213v22"></script>
-<script src="intonation.js?v=20261213v22"></script>
-<script src="ranking.js?v=20261213v22"></script>
-<script src="pitch.js?v=20261213v22"></script>
-<script src="quiz.js?v=20261213v22"></script>
+<script src="audio.js?v=20261213v23"></script>
+<script src="player.js?v=20261213v23"></script>
+<script src="keyboard.js?v=20261213v23"></script>
+<script src="intonation.js?v=20261213v23"></script>
+<script src="ranking.js?v=20261213v23"></script>
+<script src="pitch.js?v=20261213v23"></script>
+<script src="quiz.js?v=20261213v23"></script>
 </body>
 </html>

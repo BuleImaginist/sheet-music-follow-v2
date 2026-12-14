@@ -11,12 +11,25 @@ if ! printf '%s\n' "$site" | grep -Eq '^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A
 fi
 case "$port" in ''|*[!0-9]*|0*) echo 'Invalid port' >&2; exit 2;; esac
 [ "$port" -ge 1024 ] && [ "$port" -le 65535 ] || exit 2
-origin=$(printf '%s' "$site" | cut -d/ -f1-3)
-prefix=${site#"$origin"}
+authority=$(printf '%s' "$site" | cut -d/ -f3)
+prefix=${site#"https://$authority"}
 prefix=${prefix%/}/
+host=$(printf '%s' "${authority%%:*}" | tr 'A-Z' 'a-z')
+origin=https://$host
+case "$authority" in
+  *:*)
+    public_port=$(printf '%s' "${authority##*:}" | sed 's/^0*//')
+    if [ -z "$public_port" ] || [ "$public_port" -gt 65535 ]; then
+      echo 'Invalid HTTPS port' >&2
+      exit 2
+    fi
+    if [ "$public_port" != 443 ]; then origin=$origin:$public_port; fi
+    ;;
+esac
 export SMF_ORIGIN="$origin" SMF_PORT="$port"
 nginx_block() {
   cat <<BLOCK
+# Application origin: $origin
 # In the existing HTTPS server, replace only the application's location.
 location ^~ $prefix {
     client_max_body_size 4k;

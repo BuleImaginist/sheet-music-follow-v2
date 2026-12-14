@@ -9,7 +9,7 @@
   const P = {
     active: false, generation: 0, pending: false, scope: [], mode: '',
     needRelease: null, history: null,
-    accompany:false, usedGuide:false, ticket:null,
+    accompany:false, usedGuide:false, ticket:null, completed:false, interrupted:false,
     tuning: 'relative', melody: new window.Melody(),
     deviceId: '',
     ctx: null,
@@ -23,8 +23,6 @@
     raf: 0,
     recent: [],
     lastPieceNo: null,
-    holdStart: 0,
-    holdTargetIdx: -1,
     lastAdvanceAt: 0,
     weakBars: [],
     worstBar: null,
@@ -134,8 +132,9 @@
     P.melody = new window.Melody(P.tuning);
     P.scope = [];
     P.recent.length = 0;
-    P.holdStart = P.lastAdvanceAt = 0;
-    P.holdTargetIdx = -1;
+    P.lastAdvanceAt = 0;
+    P.completed = false;
+    window.RankBoard?.discard?.();
     P.needRelease = null;
     P.weakBars = [];
     P.worstBar = null;
@@ -160,15 +159,17 @@
     btn.textContent = guideEnabled() ? '唱名伴奏 · 开' : '唱名伴奏 · 关';
     btn.title = btn.disabled ? '跟弹、抽考和排行挑战不播放唱名' : '开关唱名伴奏，建议戴耳机';
     $('#pitchMode').disabled = !!P.ticket;
-    $('#pitchHint').textContent = P.ticket ? '排行挑战 · 请一遍唱完，暂停或跳转会退出挑战' :
+    $('#pitchBar').classList.toggle('rank-notice', !!P.ticket || P.interrupted);
+    $('#pitchHint').textContent = P.ticket ? '排行挑战中 · 暂停或跳转会退出' :
+      P.interrupted ? '已退出挑战，本轮仅供练习' :
       !guideAllowed() ? '跟弹和抽考不播放唱名' :
       guideEnabled() ? (relative() && P.melody.offset===null ? '先独唱定调，再跟唱 · 建议戴耳机' : '唱名伴奏已开启 · 建议戴耳机') : '';
   }
   function interruptRank() {
     if (!P.ticket) return;
     P.ticket = null;
+    P.interrupted = true;
     syncGuide();
-    $('#pitchHint').textContent = '已退出挑战，本轮仅供练习';
   }
 
   function guide() {
@@ -465,7 +466,7 @@
   }
 
   function openReportModal(summary, ticket) {
-    const mask = $('#prMask'), dlg = $('#prDialog');
+    const dlg = $('#prDialog');
     if (!dlg) return;
     const info = window.SMF?.pieceInfo?.();
     const titleEl = $('#prTitle');
@@ -488,7 +489,12 @@
       $('#prScore').textContent = grade.score;
       $('#prBreakdown').textContent = '音高 ' + grade.pitch.toFixed(1) + (cents.length>1 ?
         '/80  ·  音程 ' + grade.interval.toFixed(1) + '/20' : '/100');
-      window.RankBoard.report(ticket,info,cents,grade);
+      if (window.RankBoard) window.RankBoard.report(ticket,info,cents,grade);
+      else {
+        $('#prRank').hidden=true;
+        $('#rankForm').hidden=true;
+        $('#rankEligibility').textContent='排行榜组件未加载，仍可查看本地评分。';
+      }
       renderRingSvg($('#prRing'), summary.pct);
       $('#prHitSub').textContent = summary.hit + '/' + summary.total + ' 已测命中';
       const {total, expected, hit} = summary;
@@ -500,7 +506,9 @@
         ? (pairs.length ? '相邻音程命中 ' + pairs.filter(i=>i.ok).length + '/' + pairs.length +
            ' · 按相邻两音的音高变化判断，未测处不连算。' : '还没有连续测到的相邻音。')
         : '';
-      $('#prCoverage').textContent = tuning + ' · ' + (ticket ? '排行挑战' : P.usedGuide ? '伴奏练习' : P.mode) + ' · 应唱 ' + expected + ' 音 · 有效覆盖 ' + total + '/' + expected +
+      const practice = P.mode==='逐音练习' ? '逐音练习（按首次稳定发声评分）' : P.mode;
+      const label = ticket ? '排行挑战' : P.usedGuide ? '伴奏练习' : practice;
+      $('#prCoverage').textContent = tuning + ' · ' + label + ' · 应唱 ' + expected + ' 音 · 有效覆盖 ' + total + '/' + expected +
         '（' + Math.round(total*100/expected) + '%） · 未测 ' + (expected-total) +
         ' 音 · 确认命中 ' + hit + '/' + expected + '（' + Math.round(hit*100/expected) + '%）' +
         (last && last.tuning===P.tuning && last.no===P.lastPieceNo ? ' · 上轮命中 ' + last.hit + '/' + last.expected : '');
@@ -523,6 +531,11 @@
         if (summary.worstBar != null) loopBtn.textContent = '循环重练第 ' + (summary.worstBar + 1) + ' 小节';
       }
     }
+    revealReport();
+  }
+
+  function revealReport() {
+    const mask = $('#prMask'), dlg = $('#prDialog');
     dlg.scrollTop=0;
     if (mask) mask.classList.add('open');
     dlg.classList.add('open');
@@ -530,10 +543,19 @@
   }
 
   function showReport(openModal = true, completed = false) {
+    if (openModal && P.completed) {
+      window.RankBoard?.reopen?.();
+      window.SMF?.pause?.();
+      revealReport();
+      return;
+    }
+    if (openModal && P.ticket && !completed &&
+        !confirm('提前查看报告会退出本次排行挑战，只保留练习分。确定结束吗？')) return;
     const summary = computeSummary();
     updateInlineSummary(summary);
     if (openModal) {
       const ticket = completed ? P.ticket : null;
+      P.completed = !!ticket && !!summary;
       P.ticket = null;
       window.SMF?.pause?.();
       stop(true);
@@ -648,8 +670,7 @@
       target ? ('目标 ' + target.name + '（' + midiName(target.p) + '）') : '自由校音';
 
     if (!res || res.clarity < .72) {
-      P.holdTargetIdx = -1;
-      P.holdStart = 0;
+      P.melody.hold = null;
       P.melody.anchor = [];
       P.silentFrames++;
       if (P.silentFrames >= 3) {
@@ -658,7 +679,6 @@
       }
       if (P.silentFrames > 10) {
         P.recent.length = 0;
-        P.holdStart = 0;
         const msg = errEl?.dataset.kind==='no-signal' && !errEl.hidden ? '未收到声音，请检查麦克风' :
           rms >= 0.0025 ? '有声音，请稳定唱出元音…' : guide();
         updateGauge(null, msg, targetText, 'idle');
@@ -684,7 +704,7 @@
         }
       }
       const tuning = melody.offset === null;
-      if (!wait || (P.needRelease === null && melody.offset !== null)) melody.record(matched,raw,wait);
+      if (!wait) melody.record(matched,raw);
       if (tuning && melody.offset!==null) syncGuide();
     }
 
@@ -700,21 +720,14 @@
         relative() ? guide() : targetText, state);
     }
 
-    if (wait && matched) {
-      if (cents !== null && Math.abs(cents)<=60 && P.needRelease === null && now-P.lastAdvanceAt>280) {
-        if (P.holdTargetIdx !== matched.index) {
-          P.holdTargetIdx = matched.index;
-          P.holdStart = now;
-        } else if (now-P.holdStart>=95) {
-          P.lastAdvanceAt = now;
-          P.needRelease = matched.p;
-          P.holdStart = 0;
-          P.holdTargetIdx = -1;
-          smf.inputNote(matched.p, {source:'mic'});
-        }
-      } else {
-        P.holdTargetIdx = -1;
-        P.holdStart = 0;
+    if (wait && matched && P.needRelease === null) {
+      const attempt = melody.waitAttempt(matched,raw,now);
+      if (attempt === 'miss') smf.waitMiss(matched.index);
+      if (attempt === 'hit' && now-P.lastAdvanceAt>280) {
+        P.lastAdvanceAt = now;
+        P.needRelease = matched.p;
+        melody.hold = null;
+        smf.inputNote(matched.p, {source:'mic'});
       }
     }
 
@@ -951,6 +964,7 @@
   function stop(keepBarOpen = false) {
     if (P.active) window.SMF?.pause?.();
     interruptRank();
+    P.interrupted = false;
     syncGuide();
     P.generation++;
     P.pending = false;
@@ -981,6 +995,8 @@
 
   function init() {
     const btn = $('#micBtn');
+    btn.disabled = $('#mMicBtn').disabled = false;
+    $('#mMicBtn span').textContent = '音准';
     if (btn) btn.addEventListener('click', () => { if (P.active || P.pending) stop(false); else start(); });
     const closeBtn = $('#pitchClose');
     if (closeBtn) closeBtn.addEventListener('click', () => stop(false));

@@ -13,6 +13,7 @@ files = [
     "samples/piano.json", "samples/jennifer.json", "server/ranking.cjs",
     "deploy/Dockerfile", "deploy/compose.yaml", "deploy/install.sh", "deploy/check.sh",
     "deploy/HANDOFF.md", "scripts/test-ranking.cjs", "scripts/test-ranking-browser.cjs",
+    "scripts/test-regression-browser.cjs", "scripts/test-install.sh",
     "scripts/test-load-kit.cjs", "scripts/test-practice.cjs", "scripts/test-browser.cjs",
     "docs/solfege.md", "serve.py",
 ]
